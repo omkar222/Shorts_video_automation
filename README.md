@@ -1,35 +1,113 @@
-# GOLD2LOLO — Gold and Silver Shorts
+# GOLD2LOLO — Gold & Silver Shorts Automation
 
-Silent 15-second vertical videos, based on the supplied reference style. No AI, voice or paid API is needed for rendering. GitHub Actions runs on changes to `rates.json` pushed to `main` or manually. Local mode produces downloadable artifacts; private mode additionally uploads to YouTube. A private upload is not a native mobile Shorts draft and may not support adding trending music afterward.
+## Overview
+Python automation for daily 15-second silent Shorts comparing yesterday and today’s Paytm prices. Generates animated MP4, percentage changes and SEO metadata; optionally uploads privately to YouTube via GitHub Actions.
 
-## Start
+**Stack:** Python, Pillow, FFmpeg/ffprobe, GitHub Actions, YouTube Data API v3, OAuth 2.0. Output: 1080×1920, 30 FPS, 9:16, no audio. Functional design with separate animation and upload modules.
 
-Create a private GitHub repository, extract this ZIP, and run from the extracted directory:
+## File summary
 
-```bash
-git init -b main
-git add .
-git commit -m "Initial Shorts automation"
-git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
-git push -u origin main
-```
-
-Enable Actions. The included rates are examples marked unverified; the first push may fail validation intentionally. In Actions > Gold and Silver Shorts > Run workflow choose `demo` to test without uploading. Download the `gold-silver-short` artifact from the run summary. For local testing install Python 3.10+, FFmpeg and ffprobe on PATH, then `pip install -r requirements.txt` and `python main.py --demo`.
+| File | Purpose |
+|---|---|
+| `main.py` | Input validation, price calculations, metadata and orchestration |
+| `animation.py` | Frame drawing, FFmpeg encoding and video validation |
+| `youtube_upload.py` | OAuth refresh, duplicate guard, private upload and receipt |
+| `authorize.py` | One-time local browser authorization |
+| `rates.json` | Daily manually verified Paytm input |
+| `demo.json` | Sample test input |
+| `.github/workflows/generate.yml` | CI trigger, dependencies, execution modes and artifacts |
+| `requirements.txt` | Python dependencies |
+| `.gitignore` | Excludes credentials, output, cache and virtual environment |
+| `README.md` | Project documentation |
+| `credentials/` | Local-only OAuth files; never commit |
+| `output/` | Generated files; ignored by Git |
 
 ## Daily input
+Update `rates.json` with actual Paytm prices. Example values below are illustrative and intentionally unverified.
 
-Edit `rates.json` on GitHub, replacing the example records with verified yesterday and today entries (IST). Both gold (24K) and silver inputs are INR per gram. Silver is multiplied by 1000 for display. Append a new record each day; latest two must be consecutive and verified. Do not mark sample values verified. Commit to main. No Paytm API or scraping is implemented. Workflow generates MP4 and metadata JSON; download and import into the YouTube mobile editor to add music and save a native draft. Artifacts expire after 14 days.
+```json
+{
+  "source": "Paytm",
+  "gold_unit": "INR/g",
+  "silver_unit": "INR/g",
+  "rates": [
+    {"date": "2026-12-27", "gold": 13013.52, "silver": 158.41, "verified": false},
+    {"date": "2026-12-28", "gold": 12878.39, "silver": 156.06, "verified": false}
+  ]
+}
+```
 
-## Private mode (optional)
+- Use YYYY-MM-DD dates, at least two records, no duplicate dates.
+- Latest two dates must be consecutive; latest must be today IST for real runs.
+- Set both latest records to `verified: true` only after checking actual prices.
+- Both prices are INR/gram, finite, positive and at most 1,000,000. Silver is converted to INR/kg (×1000).
+- Percentage change = `(current - previous) / previous * 100`.
+- No automatic Paytm API or scraping is implemented.
 
-1. In Google Cloud enable YouTube Data API v3, configure OAuth consent and create a Desktop OAuth client. Add your account as test user if required.
-2. Locally save client JSON as `credentials/client_secret.json`, install requirements and run `python authorize.py`. Select the intended YouTube channel. Never commit credentials.
-3. Copy the entire contents of `credentials/token.json` to repository Settings > Secrets and variables > Actions > New repository secret named `YOUTUBE_TOKEN_JSON`.
-4. Under Variables create `SHORTS_MODE` = `private` for automatic private upload on rate commits, or leave it unset/`local` for artifact-only mode. Manual workflow dispatch can override with `private`, `local` or `demo`.
-5. Ensure the repository permits the workflow token to write contents and create tags. Private mode reserves `youtube-attempt-YYYY-MM-DD` remotely before upload, preventing repeat attempts in this repository. Do not delete a marker unless you have confirmed no video was uploaded and deliberately want a retry. Failed or uncertain attempts require checking YouTube Studio. Do not run competing upload tools. OAuth testing refresh tokens may expire after seven days; reauthorize if necessary. API quota and account restrictions apply.
+## Local execution (Windows PowerShell)
+Install Python 3.10+ and FFmpeg/ffprobe on PATH. Run from the project root:
 
-Private mode never sets public or unlisted visibility. There is no official API to create a native Shorts editor draft or choose trending library music. For music use local mode. Google OAuth and live uploads have not been tested with your account.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python main.py --demo
+python main.py
+```
 
-## Files
+## GitHub Actions
+Push project files to `main` and enable Actions. A commit changing `rates.json` triggers the workflow automatically. Alternatively use **Actions → Gold and Silver Shorts → Run workflow**.
 
-`main.py`: validation, calculations, metadata and orchestration. `animation.py`: drawing and FFmpeg. `youtube_upload.py`: OAuth refresh and private upload. `authorize.py`: one-time local setup. `.github/workflows/generate.yml`: CI trigger and artifact publishing. No background polling is necessary. GitHub Actions runs on commits, not unsaved local edits. Reference layout is recreated programmatically, not pixel-identical; output is silent 1080x1920 at 30 fps. Keep credentials private and review generated content before publishing.
+| Mode | Command | Result |
+|---|---|---|
+| local | `python main.py` | Daily video and metadata |
+| demo | `python main.py --demo` | Sample video and metadata, no upload |
+| private | `python main.py --upload` | Daily video and private upload |
+
+Mode priority: manual input → repository variable `SHORTS_MODE` → `local`. Manual dispatch defaults to local; explicitly select private for manual upload. Runner: Ubuntu, Python 3.12, 20-minute timeout.
+
+## YouTube authentication (one-time)
+1. Create Google Cloud project, enable YouTube Data API v3, configure OAuth consent and add test user if needed.
+2. Create Desktop app OAuth client; save downloaded JSON locally as `credentials/client_secret.json`.
+3. Run `python authorize.py`, select intended channel and grant consent. This creates `credentials/token.json` using the `youtube.upload` scope.
+4. GitHub → Settings → Secrets and variables → Actions: add repository secret `YOUTUBE_TOKEN_JSON` containing the entire token JSON.
+5. Run workflow manually in private mode and verify in YouTube Studio.
+6. Set repository variable `SHORTS_MODE=private` to enable automatic private uploads; leave unset or local for artifact-only generation. Workflow needs contents write permission for tags.
+
+Never commit credentials. GitHub uses the secret directly. External OAuth Testing refresh tokens generally expire after seven days; reauthorize and replace the secret if needed.
+
+## Execution flow
+```mermaid
+flowchart TD
+    A[Verify Paytm prices] --> B[Commit rates.json]
+    B --> C[GitHub Actions]
+    C --> D[Validate input and calculate changes]
+    D --> E[Generate video and metadata]
+    E --> F{Private mode?}
+    F -->|No| I[Save artifacts]
+    F -->|Yes| G[Authenticate and reserve date tag]
+    G --> H[Private upload and receipt]
+    H --> I
+```
+
+## Duplicate validation
+Private mode checks and creates remote tag `youtube-attempt-YYYY-MM-DD` before uploading. Existing tags block repeat attempts. Workflow concurrency also serializes runs. Local and demo modes do not create tags. A tag marks an attempt, not confirmed success. If upload fails, check YouTube Studio and ensure no upload is in progress before deliberately removing the tag and retrying. Manual uploads are not detected.
+
+## Outputs
+| File | Content |
+|---|---|
+| `output/YYYY-MM-DD.mp4` | Daily animation |
+| `output/YYYY-MM-DD.json` | Title, description and tags |
+| `output/YYYY-MM-DD.upload.json` | Successful private upload receipt |
+| `output/demo.mp4`, `output/demo.json` | Demo outputs |
+
+GitHub → Actions → workflow run → Summary → Artifacts → `gold-silver-short` (14-day retention).
+
+## Daily checklist
+- [ ] Verify Paytm prices and update rates.json.
+- [ ] Commit to main and check workflow result.
+- [ ] Review video artifact or private upload in YouTube Studio.
+- [ ] Add music where supported and publish manually.
+
+## Limitations and status
+Private upload is not a native Shorts editor draft. Use local mode and import the MP4 into the mobile Shorts editor for trending music. No automatic public publishing. GitHub usage limits, API quotas and OAuth restrictions apply. Laptop need not run after setup. Successful workflow and authentication execution reported by project owner; live repository not independently inspected.
