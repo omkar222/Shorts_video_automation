@@ -1,7 +1,7 @@
 name: Gold and Silver Shorts
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths: [rates.json]
   workflow_dispatch:
     inputs:
