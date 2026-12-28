@@ -1,1 +1,19 @@
-{"source":"Paytm","gold_unit":"INR/g","silver_unit":"INR/g","rates":[{"date":"2026-12-26","gold":12958.79,"silver":158.41,"verified":false},{"date":"2026-12-27","gold":13013.52,"silver":158.41,"verified":false}]}
+{
+    "gold_unit": "INR/g",
+    "rates": [
+        {
+            "date": "2026-12-26",
+            "gold": 12958.79,
+            "silver": 158.41,
+            "verified": false
+        },
+        {
+            "date": "2026-12-27",
+            "gold": 13013.52,
+            "silver": 158.41,
+            "verified": false
+        }
+    ],
+    "silver_unit": "INR/g",
+    "source": "Paytm"
+}
