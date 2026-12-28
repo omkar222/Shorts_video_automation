@@ -5,13 +5,13 @@
             "date": "2026-12-26",
             "gold": 12958.79,
             "silver": 158.41,
-            "verified": false
+            "verified": true
         },
         {
             "date": "2026-12-27",
             "gold": 13013.52,
             "silver": 158.41,
-            "verified": false
+            "verified": true
         }
     ],
     "silver_unit": "INR/g",
