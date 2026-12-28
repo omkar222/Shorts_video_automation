@@ -1,0 +1,46 @@
+name: Gold and Silver Shorts
+on:
+  push:
+    branches: [main]
+    paths: [rates.json]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Output mode
+        type: choice
+        options: [local, private, demo]
+        default: local
+permissions:
+  contents: write
+concurrency:
+  group: gold-shorts
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - run: pip install -r requirements.txt
+      - name: Generate silent Short
+        env:
+          MODE: ${{ inputs.mode || vars.SHORTS_MODE || 'local' }}
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+        run: |
+          case "$MODE" in
+            local) python main.py ;;
+            private) python main.py --upload ;;
+            demo) python main.py --demo ;;
+            *) echo 'Invalid mode'; exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gold-silver-short
+          path: output/
+          if-no-files-found: ignore
+          retention-days: 14
