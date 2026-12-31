@@ -2,15 +2,15 @@
     "gold_unit": "INR/g",
     "rates": [
         {
-            "date": "2026-12-29",
-            "gold": 12731.01,
-            "silver": 158.83,
-            "verified": true
-        },
-        {
             "date": "2026-12-30",
             "gold": 12795.81,
             "silver": 155.00,
+            "verified": true
+        },
+        {
+            "date": "2026-12-31",
+            "gold": 12851.93,
+            "silver": 157.28,
             "verified": true
         }
     ],
